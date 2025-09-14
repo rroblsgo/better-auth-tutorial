@@ -1,6 +1,9 @@
 'use server';
 
+import { db } from '@/db/drizzle';
+import { user } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { eq } from 'drizzle-orm';
 
 export const signIn = async (email: string, password: string) => {
   try {
@@ -48,3 +51,8 @@ export const signUp = async (
     };
   }
 };
+
+export async function searchAccount(email: string) {
+  const userfound = await db.select().from(user).where(eq(user.email, email));
+  return userfound;
+}

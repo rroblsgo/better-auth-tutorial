@@ -3,6 +3,10 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from '@/db/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { schema } from '@/db/schema';
+import ForgotPasswordEmail from '@/components/emails/reset-password';
+import { Resend } from 'resend';
+
+const resend = new Resend(process.env.RESEND_API_KEY as string);
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -21,6 +25,20 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    sendResetPassword: async ({ user, url }) => {
+      resend.emails.send({
+        // from: `${process.env.EMAIL_SENDER_NAME} <${process.env.EMAIL_SENDER_ADDRESS}>`,
+        from: 'admin@roblesdiaz.es',
+        to: user.email,
+        subject: 'Reset your password',
+        react: ForgotPasswordEmail({
+          username: user.name,
+          resetUrl: url,
+          userEmail: user.email,
+        }),
+      });
+    },
+    // requireEmailVerification: true,
   },
   plugins: [nextCookies()], // make sure this is the last plugin in the array
 });
