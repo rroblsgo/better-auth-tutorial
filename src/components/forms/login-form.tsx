@@ -27,7 +27,7 @@ import { signIn } from '@/server/users';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useActionState, useEffect, useRef, startTransition } from 'react';
 import { Loader2 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import Link from 'next/link';
@@ -42,7 +42,6 @@ export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<'div'>) {
-  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -65,16 +64,26 @@ export function LoginForm({
     });
   };
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsLoading(true);
-    const { success, message } = await signIn(values.email, values.password);
-    if (success) {
-      toast.success(message as string);
+  const initialState = { success: false, message: '' };
+  const [state, formAction, pending] = useActionState(signIn, initialState);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (state.success) {
+      toast.success(state.message);
       router.push('/dashboard');
     } else {
-      toast.error(message as string);
+      if (state.message.length > 0) {
+        toast.error(state.message);
+      }
     }
-    setIsLoading(false);
+  }, [state]);
+
+  function onSubmit() {
+    startTransition(() => {
+      if (!formRef.current) return;
+      formAction(new FormData(formRef.current));
+    });
   }
 
   return (
@@ -86,7 +95,12 @@ export function LoginForm({
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <form
+              ref={formRef}
+              action={formAction}
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="space-y-8"
+            >
               <div className="grid gap-6">
                 <div className="flex flex-col gap-4">
                   <Button
@@ -158,8 +172,8 @@ export function LoginForm({
                       </Link>
                     </div>
                   </div>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? (
+                  <Button type="submit" className="w-full" disabled={pending}>
+                    {pending ? (
                       <Loader2 className="size-4 animate-spin" />
                     ) : (
                       'Login'
@@ -167,7 +181,7 @@ export function LoginForm({
                   </Button>
                 </div>
                 <div className="text-center text-sm">
-                  Don&apos;t have an account?{' '}
+                  Don't have an account?{' '}
                   <Link href="/signup" className="underline underline-offset-4">
                     Sign up
                   </Link>
@@ -175,6 +189,11 @@ export function LoginForm({
               </div>
             </form>
           </Form>
+          {!state.success && state.message.length > 0 && (
+            <div className="pt-4 text-center text-sm text-red-600">
+              {state.message}
+            </div>
+          )}
         </CardContent>
       </Card>
       <div className="text-muted-foreground *:[a]:hover:text-primary text-center text-xs text-balance *:[a]:underline *:[a]:underline-offset-4">

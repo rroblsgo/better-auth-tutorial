@@ -66,3 +66,4 @@ export const schema = {
   account,
   verification,
 };
+export type User = typeof user.$inferSelect;
